@@ -1,0 +1,614 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  useColorScheme,
+  Dimensions,
+  Platform,
+} from "react-native";
+import { useLocalSearchParams, router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import Animated, { FadeInDown } from "react-native-reanimated";
+
+const { width } = Dimensions.get("window");
+
+// Mock stock details data
+const MOCK_STOCK_DETAILS: { [key: string]: any } = {
+  AAPL: {
+    symbol: "AAPL",
+    name: "Apple Inc.",
+    price: 178.23,
+    change: 2.45,
+    changePercent: 1.39,
+    high: 179.5,
+    low: 175.8,
+    open: 176.2,
+    previousClose: 175.78,
+    volume: "52.3M",
+    marketCap: "2.79T",
+    peRatio: 29.54,
+    week52High: 199.62,
+    week52Low: 164.08,
+    about:
+      "Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. The company offers iPhone, Mac, iPad, and Wearables, Home and Accessories.",
+  },
+  NVDA: {
+    symbol: "NVDA",
+    name: "NVIDIA Corporation",
+    price: 495.22,
+    change: 8.76,
+    changePercent: 1.8,
+    high: 498.3,
+    low: 488.15,
+    open: 490.0,
+    previousClose: 486.46,
+    volume: "41.2M",
+    marketCap: "1.22T",
+    peRatio: 71.23,
+    week52High: 502.66,
+    week52Low: 276.44,
+    about:
+      "NVIDIA Corporation provides graphics and compute and networking solutions. The company operates in two segments: Graphics and Compute & Networking.",
+  },
+  TSLA: {
+    symbol: "TSLA",
+    name: "Tesla, Inc.",
+    price: 242.84,
+    change: -5.32,
+    changePercent: -2.14,
+    high: 250.0,
+    low: 241.5,
+    open: 248.2,
+    previousClose: 248.16,
+    volume: "98.5M",
+    marketCap: "771.2B",
+    peRatio: 67.89,
+    week52High: 299.29,
+    week52Low: 138.8,
+    about:
+      "Tesla, Inc. designs, develops, manufactures, leases, and sells electric vehicles, and energy generation and storage systems.",
+  },
+  MSFT: {
+    symbol: "MSFT",
+    name: "Microsoft Corporation",
+    price: 378.91,
+    change: 3.21,
+    changePercent: 0.85,
+    high: 380.5,
+    low: 375.2,
+    open: 376.8,
+    previousClose: 375.7,
+    volume: "21.8M",
+    marketCap: "2.82T",
+    peRatio: 34.12,
+    week52High: 384.3,
+    week52Low: 309.45,
+    about:
+      "Microsoft Corporation develops, licenses, and supports software, services, devices, and solutions worldwide.",
+  },
+  GOOGL: {
+    symbol: "GOOGL",
+    name: "Alphabet Inc.",
+    price: 141.8,
+    change: -0.92,
+    changePercent: -0.64,
+    high: 143.2,
+    low: 141.1,
+    open: 142.5,
+    previousClose: 142.72,
+    volume: "18.9M",
+    marketCap: "1.78T",
+    peRatio: 25.67,
+    week52High: 155.27,
+    week52Low: 121.46,
+    about:
+      "Alphabet Inc. provides various products and platforms in the United States, Europe, the Middle East, Africa, the Asia-Pacific, Canada, and Latin America.",
+  },
+  AMZN: {
+    symbol: "AMZN",
+    name: "Amazon.com, Inc.",
+    price: 175.43,
+    change: 4.15,
+    changePercent: 2.42,
+    high: 176.8,
+    low: 172.3,
+    open: 173.0,
+    previousClose: 171.28,
+    volume: "45.6M",
+    marketCap: "1.81T",
+    peRatio: 54.32,
+    week52High: 188.65,
+    week52Low: 118.35,
+    about:
+      "Amazon.com, Inc. engages in the retail sale of consumer products and subscriptions through online and physical stores.",
+  },
+  META: {
+    symbol: "META",
+    name: "Meta Platforms, Inc.",
+    price: 478.32,
+    change: 6.54,
+    changePercent: 1.39,
+    high: 482.1,
+    low: 474.2,
+    open: 475.8,
+    previousClose: 471.78,
+    volume: "12.3M",
+    marketCap: "1.21T",
+    peRatio: 28.91,
+    week52High: 531.49,
+    week52Low: 279.43,
+    about:
+      "Meta Platforms, Inc. engages in the development of products that enable people to connect and share with friends and family through mobile devices.",
+  },
+};
+
+// Generate detailed chart data
+const generateDetailedChartData = (basePrice: number, timeframe: string) => {
+  const points: { [key: string]: number } = {
+    "1D": 78,
+    "1W": 70,
+    "1M": 60,
+    "3M": 90,
+    "1Y": 252,
+    "5Y": 260,
+  };
+
+  const dataPoints = points[timeframe] || 78;
+  const variance = timeframe === "1D" ? 0.02 : timeframe === "1W" ? 0.05 : 0.15;
+
+  return Array.from({ length: dataPoints }, (_, i) => {
+    const randomWalk = (Math.random() - 0.5) * variance;
+    const trend =
+      timeframe === "5Y" ? i * 0.01 : timeframe === "1Y" ? i * 0.005 : 0;
+    return basePrice * (1 + randomWalk + trend);
+  });
+};
+
+export default function StockDetailScreen() {
+  const { symbol } = useLocalSearchParams();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const [selectedTimeframe, setSelectedTimeframe] = useState("1D");
+  const [showBuyModal, setShowBuyModal] = useState(false);
+
+  const stockSymbol = Array.isArray(symbol) ? symbol[0] : symbol;
+  const stock = MOCK_STOCK_DETAILS[stockSymbol] || MOCK_STOCK_DETAILS.AAPL;
+  const chartData = generateDetailedChartData(stock.price, selectedTimeframe);
+
+  const colors = {
+    background: isDark ? "#000000" : "#FFFFFF",
+    card: isDark ? "#1C1C1E" : "#F5F5F5",
+    text: isDark ? "#FFFFFF" : "#000000",
+    textSecondary: isDark ? "#8E8E93" : "#6E6E73",
+    green: "#00C805",
+    red: "#FF3B30",
+    border: isDark ? "#2C2C2E" : "#E5E5EA",
+  };
+
+  const isPositive = stock.change >= 0;
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
+          <Ionicons name="chevron-back" size={28} color={colors.text} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={[styles.headerSymbol, { color: colors.text }]}>
+            {stock.symbol}
+          </Text>
+          <Text
+            style={[styles.headerName, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
+            {stock.name}
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.moreButton}>
+          <Ionicons name="ellipsis-horizontal" size={24} color={colors.text} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Price Section */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(0)}
+          style={styles.priceSection}
+        >
+          <Text style={[styles.currentPrice, { color: colors.text }]}>
+            ${stock.price.toFixed(2)}
+          </Text>
+          <View style={styles.priceChangeContainer}>
+            <Ionicons
+              name={isPositive ? "trending-up" : "trending-down"}
+              size={20}
+              color={isPositive ? colors.green : colors.red}
+            />
+            <Text
+              style={[
+                styles.priceChange,
+                { color: isPositive ? colors.green : colors.red },
+              ]}
+            >
+              ${Math.abs(stock.change).toFixed(2)} ({isPositive ? "+" : ""}
+              {stock.changePercent.toFixed(2)}%)
+            </Text>
+          </View>
+          <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>
+            Today
+          </Text>
+        </Animated.View>
+
+        {/* Timeframe Selector */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(100)}
+          style={styles.timeframeContainer}
+        >
+          {["1D", "1W", "1M", "3M", "1Y", "5Y"].map((timeframe) => (
+            <TouchableOpacity
+              key={timeframe}
+              onPress={() => setSelectedTimeframe(timeframe)}
+              style={[
+                styles.timeframeButton,
+                selectedTimeframe === timeframe && {
+                  backgroundColor: colors.card,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.timeframeText,
+                  { color: colors.textSecondary },
+                  selectedTimeframe === timeframe && {
+                    color: colors.text,
+                    fontWeight: "700",
+                  },
+                ]}
+              >
+                {timeframe}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </Animated.View>
+
+        {/* Chart */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(150)}
+          style={styles.chartContainer}
+        >
+          <DetailedChart
+            data={chartData}
+            color={isPositive ? colors.green : colors.red}
+          />
+        </Animated.View>
+
+        {/* Key Statistics */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(200)}
+          style={styles.statsSection}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Key Statistics
+          </Text>
+          <View style={styles.statsGrid}>
+            <StatItem
+              label="Open"
+              value={`$${stock.open.toFixed(2)}`}
+              colors={colors}
+            />
+            <StatItem
+              label="High"
+              value={`$${stock.high.toFixed(2)}`}
+              colors={colors}
+            />
+            <StatItem
+              label="Low"
+              value={`$${stock.low.toFixed(2)}`}
+              colors={colors}
+            />
+            <StatItem
+              label="Prev Close"
+              value={`$${stock.previousClose.toFixed(2)}`}
+              colors={colors}
+            />
+            <StatItem label="Volume" value={stock.volume} colors={colors} />
+            <StatItem
+              label="Market Cap"
+              value={stock.marketCap}
+              colors={colors}
+            />
+            <StatItem
+              label="P/E Ratio"
+              value={stock.peRatio.toFixed(2)}
+              colors={colors}
+            />
+            <StatItem
+              label="52W High"
+              value={`$${stock.week52High.toFixed(2)}`}
+              colors={colors}
+            />
+          </View>
+        </Animated.View>
+
+        {/* About */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(250)}
+          style={styles.aboutSection}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            About
+          </Text>
+          <Text style={[styles.aboutText, { color: colors.textSecondary }]}>
+            {stock.about}
+          </Text>
+        </Animated.View>
+      </ScrollView>
+
+      {/* Bottom Action Buttons */}
+      <Animated.View
+        entering={FadeInDown.duration(400).delay(300)}
+        style={[
+          styles.bottomActions,
+          {
+            backgroundColor: colors.background,
+            borderTopColor: colors.border,
+            ...Platform.select({
+              ios: {
+                shadowColor: isDark ? "#FFFFFF" : "#000000",
+                shadowOffset: { width: 0, height: -2 },
+                shadowOpacity: isDark ? 0.1 : 0.05,
+                shadowRadius: 8,
+              },
+              android: {
+                elevation: 8,
+              },
+            }),
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.actionButton,
+            styles.buyButton,
+            { backgroundColor: colors.green },
+          ]}
+          activeOpacity={0.8}
+          onPress={() => setShowBuyModal(true)}
+        >
+          <Text style={styles.actionButtonText}>Buy</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[
+            styles.actionButton,
+            styles.sellButton,
+            { backgroundColor: colors.card },
+          ]}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.actionButtonText, { color: colors.text }]}>
+            Sell
+          </Text>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+}
+
+// Stat Item Component
+function StatItem({
+  label,
+  value,
+  colors,
+}: {
+  label: string;
+  value: string;
+  colors: any;
+}) {
+  return (
+    <View style={styles.statItem}>
+      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+// Detailed Chart Component
+function DetailedChart({ data, color }: { data: number[]; color: string }) {
+  const chartWidth = width - 48;
+  const chartHeight = 200;
+  const maxValue = Math.max(...data);
+  const minValue = Math.min(...data);
+  const range = maxValue - minValue;
+
+  return (
+    <View
+      style={{
+        width: chartWidth,
+        height: chartHeight,
+        flexDirection: "row",
+        alignItems: "flex-end",
+        gap: 1.5,
+      }}
+    >
+      {data.map((value, index) => {
+        const barHeight = ((value - minValue) / range) * chartHeight;
+        const opacity = 0.4 + (index / data.length) * 0.6;
+
+        return (
+          <View
+            key={index}
+            style={{
+              flex: 1,
+              height: barHeight,
+              backgroundColor: color,
+              opacity: opacity,
+              borderRadius: 0.5,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 60,
+    paddingBottom: 16,
+    borderBottomWidth: 0.5,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 16,
+  },
+  headerSymbol: {
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  headerName: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  moreButton: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scrollView: {
+    flex: 1,
+  },
+  priceSection: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    alignItems: "center",
+  },
+  currentPrice: {
+    fontSize: 48,
+    fontWeight: "700",
+    letterSpacing: -1.5,
+  },
+  priceChangeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    gap: 6,
+  },
+  priceChange: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  priceLabel: {
+    fontSize: 14,
+    marginTop: 4,
+  },
+  timeframeContainer: {
+    flexDirection: "row",
+    paddingHorizontal: 24,
+    marginTop: 24,
+    gap: 8,
+  },
+  timeframeButton: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  timeframeText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  chartContainer: {
+    paddingHorizontal: 24,
+    marginTop: 16,
+    marginBottom: 32,
+  },
+  statsSection: {
+    paddingHorizontal: 24,
+    marginBottom: 32,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 16,
+  },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+  },
+  statItem: {
+    width: (width - 80) / 2,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: "transparent",
+  },
+  statLabel: {
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  statValue: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  aboutSection: {
+    paddingHorizontal: 24,
+    marginBottom: 100,
+  },
+  aboutText: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  bottomActions: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    paddingHorizontal: 24,
+    paddingVertical: 16,
+    paddingBottom: Platform.OS === "ios" ? 32 : 16,
+    gap: 12,
+    borderTopWidth: 0.5,
+  },
+  actionButton: {
+    flex: 1,
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buyButton: {},
+  sellButton: {},
+  actionButtonText: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+});

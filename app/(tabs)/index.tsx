@@ -1,0 +1,1015 @@
+import React from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  Dimensions,
+  TextInput,
+  Platform,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+const { width } = Dimensions.get("window");
+
+// Mock data
+const MOCK_PORTFOLIO = {
+  totalValue: 48234.56,
+  todayChange: 1234.78,
+  todayChangePercent: 2.63,
+  buyingPower: 12456.32,
+};
+
+const MOCK_HOLDINGS = [
+  {
+    symbol: "AAPL",
+    name: "Apple Inc.",
+    shares: 25,
+    avgCost: 165.5,
+    currentPrice: 178.23,
+    totalValue: 4455.75,
+    totalGain: 318.25,
+    totalGainPercent: 7.69,
+  },
+  {
+    symbol: "NVDA",
+    name: "NVIDIA Corp.",
+    shares: 10,
+    avgCost: 450.0,
+    currentPrice: 495.22,
+    totalValue: 4952.2,
+    totalGain: 452.2,
+    totalGainPercent: 10.05,
+  },
+  {
+    symbol: "MSFT",
+    name: "Microsoft Corp.",
+    shares: 15,
+    avgCost: 370.0,
+    currentPrice: 378.91,
+    totalValue: 5683.65,
+    totalGain: 133.65,
+    totalGainPercent: 2.41,
+  },
+];
+
+const MOCK_WATCHLIST = [
+  {
+    symbol: "TSLA",
+    name: "Tesla, Inc.",
+    price: 242.84,
+    change: -5.32,
+    changePercent: -2.14,
+  },
+  {
+    symbol: "GOOGL",
+    name: "Alphabet Inc.",
+    price: 141.8,
+    change: -0.92,
+    changePercent: -0.64,
+  },
+  {
+    symbol: "AMZN",
+    name: "Amazon.com Inc.",
+    price: 175.43,
+    change: 4.15,
+    changePercent: 2.42,
+  },
+  {
+    symbol: "META",
+    name: "Meta Platforms",
+    price: 478.32,
+    change: 6.54,
+    changePercent: 1.39,
+  },
+];
+
+// Generate chart data for different time periods
+const generateChartData = (period: string) => {
+  const dataPoints: { [key: string]: number } = {
+    "1D": 50,
+    "1W": 35,
+    "1M": 30,
+    "3M": 40,
+    "1Y": 52,
+    ALL: 60,
+  };
+
+  const points = dataPoints[period] || 50;
+
+  return Array.from({ length: points }, (_, i) => {
+    const baseValue = 46000;
+    const variance = period === "1D" ? 500 : period === "1W" ? 1000 : 2000;
+    const trend = period === "ALL" ? i * 30 : period === "1Y" ? i * 20 : 0;
+    return (
+      baseValue +
+      trend +
+      Math.sin(i / 5) * variance +
+      (Math.random() - 0.5) * 300
+    );
+  });
+};
+
+// Check if market is open (simplified - just checks if it's a weekday 9:30 AM - 4 PM ET)
+const isMarketOpen = () => {
+  const now = new Date();
+  const day = now.getDay();
+  const hour = now.getHours();
+
+  // Simplified: weekday between 9 AM and 4 PM
+  return day >= 1 && day <= 5 && hour >= 9 && hour < 16;
+};
+
+export default function HomeScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const [selectedPeriod, setSelectedPeriod] = React.useState("1D");
+  const [chartData, setChartData] = React.useState(generateChartData("1D"));
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [isSearchFocused, setIsSearchFocused] = React.useState(false);
+
+  const colors = {
+    background: isDark ? "#000000" : "#FFFFFF",
+    card: isDark ? "#1C1C1E" : "#F5F5F5",
+    text: isDark ? "#FFFFFF" : "#000000",
+    textSecondary: isDark ? "#8E8E93" : "#6E6E73",
+    green: "#00C805",
+    red: "#FF3B30",
+    border: isDark ? "#2C2C2E" : "#E5E5EA",
+    searchBg: isDark ? "#1C1C1E" : "#F0F0F0",
+  };
+
+  const isPositive = MOCK_PORTFOLIO.todayChange >= 0;
+  const marketOpen = isMarketOpen();
+
+  const handlePeriodChange = (period: string) => {
+    setSelectedPeriod(period);
+    setChartData(generateChartData(period));
+  };
+
+  // Filter watchlist based on search
+  const filteredWatchlist = MOCK_WATCHLIST.filter(
+    (stock) =>
+      stock.symbol.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      stock.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Header */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(0)}
+          style={styles.header}
+        >
+          <View style={styles.headerLeft}>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>
+              Portfolio
+            </Text>
+            <View
+              style={[
+                styles.marketBadge,
+                {
+                  backgroundColor: marketOpen
+                    ? colors.green
+                    : colors.textSecondary,
+                },
+              ]}
+            >
+              <View
+                style={[styles.marketDot, { backgroundColor: "#FFFFFF" }]}
+              />
+              <Text style={styles.marketText}>
+                {marketOpen ? "Market Open" : "Market Closed"}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity>
+            <Ionicons
+              name="person-circle-outline"
+              size={32}
+              color={colors.textSecondary}
+            />
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Portfolio Value */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(100)}
+          style={styles.portfolioValue}
+        >
+          <Text style={[styles.portfolioAmount, { color: colors.text }]}>
+            $
+            {MOCK_PORTFOLIO.totalValue.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </Text>
+          <View style={styles.changeContainer}>
+            <Ionicons
+              name={isPositive ? "trending-up" : "trending-down"}
+              size={16}
+              color={isPositive ? colors.green : colors.red}
+            />
+            <Text
+              style={[
+                styles.changeText,
+                { color: isPositive ? colors.green : colors.red },
+              ]}
+            >
+              $
+              {Math.abs(MOCK_PORTFOLIO.todayChange).toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{" "}
+              ({isPositive ? "+" : ""}
+              {MOCK_PORTFOLIO.todayChangePercent.toFixed(2)}%)
+            </Text>
+          </View>
+          <Text style={[styles.todayLabel, { color: colors.textSecondary }]}>
+            Today
+          </Text>
+        </Animated.View>
+
+        {/* Time Period Selector */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(200)}
+          style={styles.periodContainer}
+        >
+          {["1D", "1W", "1M", "3M", "1Y", "ALL"].map((period) => (
+            <TouchableOpacity
+              key={period}
+              onPress={() => handlePeriodChange(period)}
+              style={[
+                styles.periodButton,
+                selectedPeriod === period && styles.periodButtonActive,
+                selectedPeriod === period && { backgroundColor: colors.card },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.periodText,
+                  { color: colors.textSecondary },
+                  selectedPeriod === period && {
+                    color: colors.text,
+                    fontWeight: "700",
+                  },
+                ]}
+              >
+                {period}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </Animated.View>
+
+        {/* Mini Chart */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(250)}
+          style={styles.chartContainer}
+        >
+          <MiniChart
+            data={chartData}
+            color={isPositive ? colors.green : colors.red}
+          />
+        </Animated.View>
+
+        {/* Buying Power */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(300)}
+          style={[styles.buyingPowerCard, { backgroundColor: colors.card }]}
+        >
+          <View style={styles.buyingPowerLeft}>
+            <Text
+              style={[styles.buyingPowerLabel, { color: colors.textSecondary }]}
+            >
+              Buying Power
+            </Text>
+            <Text style={[styles.buyingPowerAmount, { color: colors.text }]}>
+              $
+              {MOCK_PORTFOLIO.buyingPower.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+          <Ionicons
+            name="wallet-outline"
+            size={24}
+            color={colors.textSecondary}
+          />
+        </Animated.View>
+
+        {/* Quick Actions */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(350)}
+          style={styles.actionsContainer}
+        >
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: colors.card }]}
+          >
+            <View
+              style={[
+                styles.actionIconContainer,
+                { backgroundColor: colors.green },
+              ]}
+            >
+              <Ionicons name="add" size={24} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.actionText, { color: colors.text }]}>
+              Deposit
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: colors.card }]}
+          >
+            <View
+              style={[
+                styles.actionIconContainer,
+                { backgroundColor: isDark ? "#0A84FF" : "#007AFF" },
+              ]}
+            >
+              <Ionicons name="search" size={24} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.actionText, { color: colors.text }]}>
+              Search
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: colors.card }]}
+          >
+            <View
+              style={[
+                styles.actionIconContainer,
+                { backgroundColor: isDark ? "#FF9F0A" : "#FF9500" },
+              ]}
+            >
+              <Ionicons name="list" size={24} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.actionText, { color: colors.text }]}>
+              Lists
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Holdings Section */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(400)}
+          style={styles.holdingsContainer}
+        >
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Your Holdings
+            </Text>
+            <Text
+              style={[styles.sectionSubtitle, { color: colors.textSecondary }]}
+            >
+              {MOCK_HOLDINGS.length}{" "}
+              {MOCK_HOLDINGS.length === 1 ? "position" : "positions"}
+            </Text>
+          </View>
+
+          {MOCK_HOLDINGS.length === 0 ? (
+            <EmptyState
+              icon="briefcase-outline"
+              title="No holdings yet"
+              subtitle="Start investing to see your portfolio here"
+              colors={colors}
+            />
+          ) : (
+            MOCK_HOLDINGS.map((holding, index) => (
+              <HoldingCard
+                key={holding.symbol}
+                holding={holding}
+                colors={colors}
+                isDark={isDark}
+                delay={450 + index * 50}
+              />
+            ))
+          )}
+        </Animated.View>
+
+        {/* Watchlist */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(600)}
+          style={styles.watchlistContainer}
+        >
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Watchlist
+            </Text>
+            <TouchableOpacity activeOpacity={0.6}>
+              <Ionicons
+                name="add-circle-outline"
+                size={24}
+                color={colors.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {filteredWatchlist.length === 0 ? (
+            <EmptyState
+              icon={searchQuery ? "search-outline" : "star-outline"}
+              title={
+                searchQuery ? "No results found" : "No stocks in watchlist"
+              }
+              subtitle={
+                searchQuery
+                  ? `No stocks match "${searchQuery}"`
+                  : "Add stocks to track them here"
+              }
+              colors={colors}
+            />
+          ) : (
+            filteredWatchlist.map((stock, index) => (
+              <StockCard
+                key={stock.symbol}
+                stock={stock}
+                colors={colors}
+                isDark={isDark}
+                delay={650 + index * 50}
+              />
+            ))
+          )}
+        </Animated.View>
+      </ScrollView>
+    </View>
+  );
+}
+
+// Mini Chart Component (using native components only)
+function MiniChart({ data, color }: { data: number[]; color: string }) {
+  const chartWidth = width - 48;
+  const chartHeight = 120;
+  const maxValue = Math.max(...data);
+  const minValue = Math.min(...data);
+  const range = maxValue - minValue;
+
+  return (
+    <View
+      style={{
+        width: chartWidth,
+        height: chartHeight,
+        marginTop: 16,
+        flexDirection: "row",
+        alignItems: "flex-end",
+        gap: 2,
+      }}
+    >
+      {data.map((value, index) => {
+        const barHeight = ((value - minValue) / range) * chartHeight;
+        const opacity = 0.3 + (index / data.length) * 0.7; // Gradient effect
+
+        return (
+          <View
+            key={index}
+            style={{
+              flex: 1,
+              height: barHeight,
+              backgroundColor: color,
+              opacity: opacity,
+              borderRadius: 1,
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+// Empty State Component
+function EmptyState({
+  icon,
+  title,
+  subtitle,
+  colors,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  subtitle: string;
+  colors: any;
+}) {
+  return (
+    <View style={styles.emptyState}>
+      <View
+        style={[styles.emptyIconContainer, { backgroundColor: colors.card }]}
+      >
+        <Ionicons name={icon} size={40} color={colors.textSecondary} />
+      </View>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+        {subtitle}
+      </Text>
+    </View>
+  );
+}
+
+// Animated Pressable Card Wrapper
+function AnimatedPressable({
+  children,
+  onPress,
+  style,
+  delay,
+}: {
+  children: React.ReactNode;
+  onPress?: () => void;
+  style?: any;
+  delay: number;
+}) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withSpring(0.97, { damping: 15, stiffness: 300 });
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1, { damping: 15, stiffness: 300 });
+  };
+
+  return (
+    <Animated.View entering={FadeInDown.duration(400).delay(delay)}>
+      <Animated.View style={animatedStyle}>
+        <TouchableOpacity
+          onPress={onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          activeOpacity={1}
+          style={style}
+        >
+          {children}
+        </TouchableOpacity>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+// Holding Card Component
+function HoldingCard({
+  holding,
+  colors,
+  isDark,
+  delay,
+}: {
+  holding: (typeof MOCK_HOLDINGS)[0];
+  colors: any;
+  isDark: boolean;
+  delay: number;
+}) {
+  const isPositive = holding.totalGain >= 0;
+
+  return (
+    <AnimatedPressable
+      delay={delay}
+      onPress={() => router.push(`/stock/${holding.symbol}`)}
+      style={[
+        styles.holdingCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          ...Platform.select({
+            ios: {
+              shadowColor: isDark ? "#FFFFFF" : "#000000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: isDark ? 0.15 : 0.08,
+              shadowRadius: 4,
+            },
+            android: {
+              elevation: 2,
+            },
+          }),
+        },
+      ]}
+    >
+      <View style={styles.holdingLeft}>
+        <Text style={[styles.holdingSymbol, { color: colors.text }]}>
+          {holding.symbol}
+        </Text>
+        <Text style={[styles.holdingShares, { color: colors.textSecondary }]}>
+          {holding.shares} {holding.shares === 1 ? "share" : "shares"}
+        </Text>
+      </View>
+
+      <View style={styles.holdingRight}>
+        <Text style={[styles.holdingValue, { color: colors.text }]}>
+          $
+          {holding.totalValue.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}
+        </Text>
+        <View style={styles.holdingGainContainer}>
+          <View
+            style={[
+              styles.percentageBadge,
+              {
+                backgroundColor: isPositive
+                  ? `${colors.green}15`
+                  : `${colors.red}15`,
+              },
+            ]}
+          >
+            <Ionicons
+              name={isPositive ? "trending-up" : "trending-down"}
+              size={12}
+              color={isPositive ? colors.green : colors.red}
+            />
+            <Text
+              style={[
+                styles.holdingGainPercent,
+                { color: isPositive ? colors.green : colors.red },
+              ]}
+            >
+              {isPositive ? "+" : ""}
+              {holding.totalGainPercent.toFixed(2)}%
+            </Text>
+          </View>
+        </View>
+      </View>
+    </AnimatedPressable>
+  );
+}
+
+// Stock Card Component
+function StockCard({
+  stock,
+  colors,
+  isDark,
+  delay,
+}: {
+  stock: (typeof MOCK_WATCHLIST)[0];
+  colors: any;
+  isDark: boolean;
+  delay: number;
+}) {
+  const isPositive = stock.change >= 0;
+
+  return (
+    <AnimatedPressable
+      delay={delay}
+      onPress={() => router.push(`/stock/${stock.symbol}`)}
+      style={[
+        styles.stockCard,
+        {
+          backgroundColor: colors.card,
+          borderColor: colors.border,
+          ...Platform.select({
+            ios: {
+              shadowColor: isDark ? "#FFFFFF" : "#000000",
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: isDark ? 0.15 : 0.08,
+              shadowRadius: 4,
+            },
+            android: {
+              elevation: 2,
+            },
+          }),
+        },
+      ]}
+    >
+      <View style={styles.stockInfo}>
+        <Text style={[styles.stockSymbol, { color: colors.text }]}>
+          {stock.symbol}
+        </Text>
+        <Text
+          style={[styles.stockName, { color: colors.textSecondary }]}
+          numberOfLines={1}
+        >
+          {stock.name}
+        </Text>
+      </View>
+
+      <View style={styles.stockPriceContainer}>
+        <Text style={[styles.stockPrice, { color: colors.text }]}>
+          ${stock.price.toFixed(2)}
+        </Text>
+        <View
+          style={[
+            styles.percentageBadge,
+            {
+              backgroundColor: isPositive
+                ? `${colors.green}15`
+                : `${colors.red}15`,
+            },
+          ]}
+        >
+          <Ionicons
+            name={isPositive ? "caret-up" : "caret-down"}
+            size={12}
+            color={isPositive ? colors.green : colors.red}
+          />
+          <Text
+            style={[
+              styles.stockChange,
+              { color: isPositive ? colors.green : colors.red },
+            ]}
+          >
+            {isPositive ? "+" : ""}
+            {stock.changePercent.toFixed(2)}%
+          </Text>
+        </View>
+      </View>
+    </AnimatedPressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    paddingHorizontal: 24,
+    paddingTop: 60,
+    paddingBottom: 16,
+  },
+  headerLeft: {
+    gap: 8,
+  },
+  headerTitle: {
+    fontSize: 32,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  marketBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 6,
+  },
+  marketDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  marketText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  searchContainer: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  portfolioValue: {
+    paddingHorizontal: 24,
+    paddingTop: 8,
+  },
+  portfolioAmount: {
+    fontSize: 42,
+    fontWeight: "700",
+    letterSpacing: -1,
+  },
+  changeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    gap: 4,
+  },
+  changeText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  todayLabel: {
+    fontSize: 14,
+    marginTop: 4,
+  },
+  periodContainer: {
+    flexDirection: "row",
+    paddingHorizontal: 24,
+    marginTop: 24,
+    gap: 8,
+  },
+  periodButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  periodButtonActive: {
+    // backgroundColor set dynamically
+  },
+  periodText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  chartContainer: {
+    paddingHorizontal: 24,
+    marginTop: 8,
+  },
+  buyingPowerCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginHorizontal: 24,
+    marginTop: 20,
+    padding: 16,
+    borderRadius: 12,
+  },
+  buyingPowerLeft: {
+    gap: 4,
+  },
+  buyingPowerLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  buyingPowerAmount: {
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  actionsContainer: {
+    flexDirection: "row",
+    paddingHorizontal: 24,
+    marginTop: 24,
+    gap: 12,
+  },
+  actionButton: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 16,
+    borderRadius: 12,
+  },
+  actionIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  actionText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  holdingsContainer: {
+    paddingHorizontal: 24,
+    marginTop: 32,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: "700",
+  },
+  sectionSubtitle: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  holdingCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+  },
+  holdingLeft: {
+    gap: 4,
+  },
+  holdingSymbol: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  holdingShares: {
+    fontSize: 13,
+  },
+  holdingRight: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  holdingValue: {
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  holdingGainContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  holdingGain: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  holdingGainPercent: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  percentageBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 3,
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingVertical: 48,
+    paddingHorizontal: 32,
+  },
+  emptyIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  watchlistContainer: {
+    paddingHorizontal: 24,
+    marginTop: 32,
+  },
+  stockCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+  },
+  stockInfo: {
+    flex: 1,
+  },
+  stockSymbol: {
+    fontSize: 17,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  stockName: {
+    fontSize: 13,
+  },
+  stockPriceContainer: {
+    alignItems: "flex-end",
+  },
+  stockPrice: {
+    fontSize: 17,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  stockChangeContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  stockChange: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+});

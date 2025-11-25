@@ -1,0 +1,482 @@
+import React from "react";
+import {
+  StyleSheet,
+  ScrollView,
+  View,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  Platform,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import Animated, { FadeInDown } from "react-native-reanimated";
+
+// Mock activity data
+const MOCK_ACTIVITIES = [
+  {
+    id: "1",
+    type: "buy",
+    symbol: "AAPL",
+    name: "Apple Inc.",
+    shares: 25,
+    price: 165.5,
+    total: 4137.5,
+    date: "2025-11-18",
+    time: "10:30 AM",
+    status: "completed",
+  },
+  {
+    id: "2",
+    type: "sell",
+    symbol: "TSLA",
+    name: "Tesla, Inc.",
+    shares: 10,
+    price: 248.16,
+    total: 2481.6,
+    date: "2025-11-17",
+    time: "2:15 PM",
+    status: "completed",
+  },
+  {
+    id: "3",
+    type: "buy",
+    symbol: "NVDA",
+    name: "NVIDIA Corp.",
+    shares: 10,
+    price: 450.0,
+    total: 4500.0,
+    date: "2025-11-15",
+    time: "11:45 AM",
+    status: "completed",
+  },
+  {
+    id: "4",
+    type: "buy",
+    symbol: "MSFT",
+    name: "Microsoft Corp.",
+    shares: 15,
+    price: 370.0,
+    total: 5550.0,
+    date: "2025-11-14",
+    time: "9:20 AM",
+    status: "completed",
+  },
+  {
+    id: "5",
+    type: "buy",
+    symbol: "GOOGL",
+    name: "Alphabet Inc.",
+    shares: 20,
+    price: 142.72,
+    total: 2854.4,
+    date: "2025-11-12",
+    time: "1:30 PM",
+    status: "pending",
+  },
+  {
+    id: "6",
+    type: "sell",
+    symbol: "AMZN",
+    name: "Amazon.com Inc.",
+    shares: 8,
+    price: 171.28,
+    total: 1370.24,
+    date: "2025-11-10",
+    time: "3:45 PM",
+    status: "completed",
+  },
+  {
+    id: "7",
+    type: "buy",
+    symbol: "META",
+    name: "Meta Platforms",
+    shares: 5,
+    price: 471.78,
+    total: 2358.9,
+    date: "2025-11-08",
+    time: "10:00 AM",
+    status: "completed",
+  },
+];
+
+export default function ActivityScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const [selectedFilter, setSelectedFilter] = React.useState("all");
+
+  const colors = {
+    background: isDark ? "#000000" : "#FFFFFF",
+    card: isDark ? "#1C1C1E" : "#F5F5F5",
+    text: isDark ? "#FFFFFF" : "#000000",
+    textSecondary: isDark ? "#8E8E93" : "#6E6E73",
+    green: "#00C805",
+    red: "#FF3B30",
+    border: isDark ? "#2C2C2E" : "#E5E5EA",
+    blue: isDark ? "#0A84FF" : "#007AFF",
+  };
+
+  const filteredActivities = MOCK_ACTIVITIES.filter((activity) => {
+    if (selectedFilter === "all") return true;
+    if (selectedFilter === "buy") return activity.type === "buy";
+    if (selectedFilter === "sell") return activity.type === "sell";
+    if (selectedFilter === "pending") return activity.status === "pending";
+    return true;
+  });
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>
+          Activity
+        </Text>
+      </View>
+
+      {/* Filters */}
+      <Animated.View
+        entering={FadeInDown.duration(400).delay(0)}
+        style={styles.filterContainer}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+        >
+          {[
+            { key: "all", label: "All" },
+            { key: "buy", label: "Buys" },
+            { key: "sell", label: "Sells" },
+            { key: "pending", label: "Pending" },
+          ].map((filter) => (
+            <TouchableOpacity
+              key={filter.key}
+              onPress={() => setSelectedFilter(filter.key)}
+              style={[
+                styles.filterButton,
+                {
+                  backgroundColor:
+                    selectedFilter === filter.key ? colors.card : "transparent",
+                  borderColor: colors.border,
+                },
+              ]}
+              activeOpacity={0.7}
+            >
+              <Text
+                style={[
+                  styles.filterText,
+                  { color: colors.textSecondary },
+                  selectedFilter === filter.key && {
+                    color: colors.text,
+                    fontWeight: "700",
+                  },
+                ]}
+              >
+                {filter.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </Animated.View>
+
+      {/* Activity List */}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {filteredActivities.length === 0 ? (
+          <Animated.View
+            entering={FadeInDown.duration(400).delay(100)}
+            style={styles.emptyState}
+          >
+            <View
+              style={[
+                styles.emptyIconContainer,
+                { backgroundColor: colors.card },
+              ]}
+            >
+              <Ionicons
+                name="receipt-outline"
+                size={40}
+                color={colors.textSecondary}
+              />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              No activity yet
+            </Text>
+            <Text
+              style={[styles.emptySubtitle, { color: colors.textSecondary }]}
+            >
+              Your transaction history will appear here
+            </Text>
+          </Animated.View>
+        ) : (
+          filteredActivities.map((activity, index) => (
+            <ActivityCard
+              key={activity.id}
+              activity={activity}
+              colors={colors}
+              isDark={isDark}
+              delay={100 + index * 50}
+            />
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Activity Card Component
+function ActivityCard({
+  activity,
+  colors,
+  isDark,
+  delay,
+}: {
+  activity: (typeof MOCK_ACTIVITIES)[0];
+  colors: any;
+  isDark: boolean;
+  delay: number;
+}) {
+  const isBuy = activity.type === "buy";
+  const isPending = activity.status === "pending";
+
+  return (
+    <Animated.View entering={FadeInDown.duration(400).delay(delay)}>
+      <TouchableOpacity
+        style={[
+          styles.activityCard,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            ...Platform.select({
+              ios: {
+                shadowColor: isDark ? "#FFFFFF" : "#000000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: isDark ? 0.15 : 0.08,
+                shadowRadius: 4,
+              },
+              android: {
+                elevation: 2,
+              },
+            }),
+          },
+        ]}
+        activeOpacity={0.7}
+      >
+        {/* Left: Icon & Details */}
+        <View style={styles.activityLeft}>
+          <View
+            style={[
+              styles.activityIcon,
+              {
+                backgroundColor: isBuy
+                  ? `${colors.green}15`
+                  : `${colors.red}15`,
+              },
+            ]}
+          >
+            <Ionicons
+              name={isBuy ? "arrow-down" : "arrow-up"}
+              size={20}
+              color={isBuy ? colors.green : colors.red}
+            />
+          </View>
+          <View style={styles.activityDetails}>
+            <View style={styles.activityTitleRow}>
+              <Text style={[styles.activitySymbol, { color: colors.text }]}>
+                {activity.symbol}
+              </Text>
+              <View
+                style={[
+                  styles.typeBadge,
+                  {
+                    backgroundColor: isBuy
+                      ? `${colors.green}20`
+                      : `${colors.red}20`,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    { color: isBuy ? colors.green : colors.red },
+                  ]}
+                >
+                  {activity.type.toUpperCase()}
+                </Text>
+              </View>
+              {isPending && (
+                <View
+                  style={[
+                    styles.statusBadge,
+                    { backgroundColor: `${colors.blue}20` },
+                  ]}
+                >
+                  <Text style={[styles.statusText, { color: colors.blue }]}>
+                    PENDING
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text
+              style={[styles.activityName, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {activity.shares} {activity.shares === 1 ? "share" : "shares"} @ $
+              {activity.price.toFixed(2)}
+            </Text>
+            <Text
+              style={[styles.activityDate, { color: colors.textSecondary }]}
+            >
+              {activity.date} • {activity.time}
+            </Text>
+          </View>
+        </View>
+
+        {/* Right: Total Amount */}
+        <View style={styles.activityRight}>
+          <Text style={[styles.activityTotal, { color: colors.text }]}>
+            $
+            {activity.total.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    paddingHorizontal: 24,
+    paddingTop: 60,
+    paddingBottom: 16,
+  },
+  headerTitle: {
+    fontSize: 32,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  filterContainer: {
+    paddingLeft: 24,
+    paddingBottom: 16,
+  },
+  filterScroll: {
+    flexGrow: 0,
+  },
+  filterButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 1,
+  },
+  filterText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+  },
+  emptyState: {
+    alignItems: "center",
+    paddingVertical: 80,
+    paddingHorizontal: 32,
+  },
+  emptyIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    marginBottom: 8,
+    textAlign: "center",
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  activityCard: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+  },
+  activityLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 12,
+  },
+  activityIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activityDetails: {
+    flex: 1,
+    gap: 4,
+  },
+  activityTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  activitySymbol: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  typeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  typeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  activityName: {
+    fontSize: 13,
+  },
+  activityDate: {
+    fontSize: 12,
+  },
+  activityRight: {
+    alignItems: "flex-end",
+    marginLeft: 12,
+  },
+  activityTotal: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+});
