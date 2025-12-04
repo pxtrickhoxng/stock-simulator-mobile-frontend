@@ -1,15 +1,25 @@
 // Stock API Response Types
 
-export interface QuoteResponse {
-  symbol: string;
+// Raw response from backend (matches QuoteResponseDTO)
+interface QuoteBackendResponse {
   currentPrice: number;
+  highPrice: number;
+  lowPrice: number;
+  openPrice: number;
+  previousClosePrice: number;
+  timestamp?: number;
+}
+
+// Enhanced response with calculated fields
+export interface QuoteResponse extends QuoteBackendResponse {
+  symbol: string;
   change: number;
   changePercent: number;
+  // Aliases for backwards compatibility
   high: number;
   low: number;
   open: number;
   previousClose: number;
-  timestamp?: number;
 }
 
 export interface BasicFinancialsResponse {

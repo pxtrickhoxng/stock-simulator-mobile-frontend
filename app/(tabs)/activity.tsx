@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   StyleSheet,
   ScrollView,
@@ -6,390 +6,388 @@ import {
   Text,
   TouchableOpacity,
   useColorScheme,
-  Platform,
-  ActivityIndicator,
   RefreshControl,
-  Linking,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Colors } from "@/constants/theme";
-import * as stockApi from "@/api/stockApi";
-import { NewsResponse, IpoResponse, IpoItem } from "@/types/stock";
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
+// Mock trading history data
+const MOCK_TRANSACTIONS = [
+  {
+    id: "1",
+    type: "buy" as const,
+    symbol: "AAPL",
+    name: "Apple Inc.",
+    shares: 10,
+    price: 178.23,
+    total: 1782.3,
+    timestamp: new Date("2024-12-01T10:30:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "2",
+    type: "sell" as const,
+    symbol: "TSLA",
+    name: "Tesla, Inc.",
+    shares: 5,
+    price: 242.84,
+    total: 1214.2,
+    timestamp: new Date("2024-11-30T14:15:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "3",
+    type: "buy" as const,
+    symbol: "NVDA",
+    name: "NVIDIA Corp.",
+    shares: 8,
+    price: 495.22,
+    total: 3961.76,
+    timestamp: new Date("2024-11-29T09:45:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "4",
+    type: "buy" as const,
+    symbol: "MSFT",
+    name: "Microsoft Corp.",
+    shares: 15,
+    price: 378.91,
+    total: 5683.65,
+    timestamp: new Date("2024-11-28T11:20:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "5",
+    type: "sell" as const,
+    symbol: "GOOGL",
+    name: "Alphabet Inc.",
+    shares: 12,
+    price: 141.8,
+    total: 1701.6,
+    timestamp: new Date("2024-11-27T16:30:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "6",
+    type: "buy" as const,
+    symbol: "META",
+    name: "Meta Platforms",
+    shares: 7,
+    price: 478.32,
+    total: 3348.24,
+    timestamp: new Date("2024-11-26T13:10:00").getTime(),
+    status: "completed" as const,
+  },
+  {
+    id: "7",
+    type: "buy" as const,
+    symbol: "AMZN",
+    name: "Amazon.com Inc.",
+    shares: 20,
+    price: 175.43,
+    total: 3508.6,
+    timestamp: new Date("2024-11-25T10:00:00").getTime(),
+    status: "completed" as const,
+  },
+];
+
 export default function ActivityScreen() {
   const colorScheme = useColorScheme();
-  const [selectedTab, setSelectedTab] = useState<"news" | "ipo">("news");
-  const [marketNews, setMarketNews] = useState<NewsResponse[]>([]);
-  const [ipoData, setIpoData] = useState<IpoItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const [selectedFilter, setSelectedFilter] = useState<"all" | "buy" | "sell">(
+    "all"
+  );
+  const [transactions] = useState(MOCK_TRANSACTIONS);
   const [refreshing, setRefreshing] = useState(false);
 
   const isDark = colorScheme === "dark";
   const colors = isDark ? Colors.dark : Colors.light;
 
-  const fetchActivityData = async () => {
-    try {
-      // Fetch market news
-      const newsData = await stockApi.getMarketNews();
-      setMarketNews(newsData.slice(0, 20)); // Get latest 20 news items
-
-      // Fetch IPO data for the next 30 days
-      const today = new Date();
-      const futureDate = new Date();
-      futureDate.setDate(futureDate.getDate() + 30);
-
-      const from = today.toISOString().split("T")[0];
-      const to = futureDate.toISOString().split("T")[0];
-
-      const ipoResponse = await stockApi.getIpo(from, to);
-      setIpoData(ipoResponse.ipoCalendar || []);
-    } catch (error) {
-      console.error("Failed to fetch activity data:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchActivityData();
-  }, []);
-
   const onRefresh = () => {
     setRefreshing(true);
-    fetchActivityData();
+    // Simulate refresh
+    setTimeout(() => {
+      setRefreshing(false);
+    }, 1000);
   };
 
-  const formatDate = (timestamp: number): string => {
-    const date = new Date(timestamp * 1000);
+  // Filter transactions
+  const filteredTransactions = transactions.filter((transaction) => {
+    if (selectedFilter === "all") return true;
+    return transaction.type === selectedFilter;
+  });
+
+  const formatDateTime = (timestamp: number): string => {
+    const date = new Date(timestamp);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffHours < 1) return "Just now";
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return "Yesterday";
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  };
-
-  const formatIpoDate = (dateString: string): string => {
-    const date = new Date(dateString);
+    if (diffHours < 24) {
+      return date.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+    if (diffDays < 7) {
+      return date.toLocaleDateString("en-US", { weekday: "short" });
+    }
     return date.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
-      year: "numeric",
     });
   };
 
-  const NewsCard = ({ item, index }: { item: NewsResponse; index: number }) => {
+  const TransactionCard = ({
+    item,
+    index,
+  }: {
+    item: (typeof MOCK_TRANSACTIONS)[0];
+    index: number;
+  }) => {
+    const isBuy = item.type === "buy";
+
     return (
       <AnimatedTouchable
         entering={FadeInDown.delay(index * 50).springify()}
-        style={[styles.newsCard, { backgroundColor: colors.card }]}
-        onPress={() => {
-          if (item.url) {
-            Linking.openURL(item.url);
-          }
-        }}
+        style={[styles.transactionCard, { backgroundColor: colors.card }]}
+        onPress={() => router.push(`/stock/${item.symbol}`)}
       >
-        <View style={styles.newsHeader}>
-          <View style={styles.newsSourceContainer}>
-            <Ionicons name="newspaper" size={14} color={Colors.primary} />
-            <Text style={[styles.newsSource, { color: colors.text }]}>
-              {item.source}
-            </Text>
-          </View>
-          <Text style={[styles.newsTime, { color: colors.secondaryText }]}>
-            {formatDate(item.datetime)}
-          </Text>
-        </View>
-        <Text
-          style={[styles.newsHeadline, { color: colors.text }]}
-          numberOfLines={2}
-        >
-          {item.headline}
-        </Text>
-        {item.summary && (
-          <Text
-            style={[styles.newsSummary, { color: colors.secondaryText }]}
-            numberOfLines={2}
+        <View style={styles.transactionLeft}>
+          <View
+            style={[
+              styles.transactionIcon,
+              {
+                backgroundColor: isBuy
+                  ? Colors.green + "15"
+                  : Colors.red + "15",
+              },
+            ]}
           >
-            {item.summary}
-          </Text>
-        )}
-        {item.related && (
-          <View style={styles.newsTagsContainer}>
-            <View
-              style={[
-                styles.newsTag,
-                { backgroundColor: Colors.primary + "15" },
-              ]}
-            >
-              <Text style={[styles.newsTagText, { color: Colors.primary }]}>
-                {item.related}
+            <Ionicons
+              name={isBuy ? "arrow-down" : "arrow-up"}
+              size={20}
+              color={isBuy ? Colors.green : Colors.red}
+            />
+          </View>
+          <View style={styles.transactionInfo}>
+            <View style={styles.transactionHeader}>
+              <Text style={[styles.transactionType, { color: colors.text }]}>
+                {isBuy ? "Bought" : "Sold"}
               </Text>
-            </View>
-            {item.category && (
-              <View
+              <Text
                 style={[
-                  styles.newsTag,
-                  { backgroundColor: colors.searchBackground },
+                  styles.transactionSymbol,
+                  { color: isBuy ? Colors.green : Colors.red },
                 ]}
               >
-                <Text
-                  style={[styles.newsTagText, { color: colors.secondaryText }]}
-                >
-                  {item.category}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
-      </AnimatedTouchable>
-    );
-  };
-
-  const IpoCard = ({ item, index }: { item: IpoItem; index: number }) => {
-    const isPriceRange = item.price.includes("-");
-
-    return (
-      <AnimatedTouchable
-        entering={FadeInDown.delay(index * 50).springify()}
-        style={[styles.ipoCard, { backgroundColor: colors.card }]}
-      >
-        <View style={styles.ipoHeader}>
-          <View style={styles.ipoLeft}>
-            <Text style={[styles.ipoSymbol, { color: colors.text }]}>
-              {item.symbol || "TBA"}
-            </Text>
+                {item.symbol}
+              </Text>
+            </View>
             <Text
-              style={[styles.ipoName, { color: colors.secondaryText }]}
+              style={[styles.transactionName, { color: colors.secondaryText }]}
               numberOfLines={1}
             >
               {item.name}
             </Text>
-          </View>
-          <View style={styles.ipoRight}>
-            <View
+            <Text
               style={[
-                styles.ipoStatusBadge,
-                {
-                  backgroundColor:
-                    item.status === "priced"
-                      ? Colors.green + "15"
-                      : Colors.primary + "15",
-                },
+                styles.transactionDetails,
+                { color: colors.secondaryText },
               ]}
             >
-              <Text
-                style={[
-                  styles.ipoStatusText,
-                  {
-                    color:
-                      item.status === "priced" ? Colors.green : Colors.primary,
-                  },
-                ]}
-              >
-                {item.status.toUpperCase()}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.ipoDetails}>
-          <View style={styles.ipoDetailRow}>
-            <Ionicons
-              name="calendar-outline"
-              size={16}
-              color={colors.secondaryText}
-            />
-            <Text
-              style={[styles.ipoDetailText, { color: colors.secondaryText }]}
-            >
-              {formatIpoDate(item.date)}
-            </Text>
-          </View>
-
-          <View style={styles.ipoDetailRow}>
-            <Ionicons
-              name="business-outline"
-              size={16}
-              color={colors.secondaryText}
-            />
-            <Text
-              style={[styles.ipoDetailText, { color: colors.secondaryText }]}
-            >
-              {item.exchange}
+              {item.shares} {item.shares === 1 ? "share" : "shares"} @ $
+              {item.price.toFixed(2)}
             </Text>
           </View>
         </View>
 
-        <View style={styles.ipoPriceContainer}>
-          <View style={styles.ipoPriceItem}>
-            <Text
-              style={[styles.ipoPriceLabel, { color: colors.secondaryText }]}
-            >
-              Price Range
-            </Text>
-            <Text style={[styles.ipoPriceValue, { color: colors.text }]}>
-              ${item.price}
+        <View style={styles.transactionRight}>
+          <Text style={[styles.transactionTotal, { color: colors.text }]}>
+            {isBuy ? "-" : "+"}$
+            {item.total.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </Text>
+          <Text
+            style={[styles.transactionTime, { color: colors.secondaryText }]}
+          >
+            {formatDateTime(item.timestamp)}
+          </Text>
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: colors.searchBackground },
+            ]}
+          >
+            <View
+              style={[styles.statusDot, { backgroundColor: Colors.green }]}
+            />
+            <Text style={[styles.statusText, { color: colors.secondaryText }]}>
+              {item.status}
             </Text>
           </View>
-          {item.numberOfShares > 0 && (
-            <View style={styles.ipoPriceItem}>
-              <Text
-                style={[styles.ipoPriceLabel, { color: colors.secondaryText }]}
-              >
-                Shares
-              </Text>
-              <Text style={[styles.ipoPriceValue, { color: colors.text }]}>
-                {(item.numberOfShares / 1000000).toFixed(1)}M
-              </Text>
-            </View>
-          )}
-          {item.totalSharesValue > 0 && (
-            <View style={styles.ipoPriceItem}>
-              <Text
-                style={[styles.ipoPriceLabel, { color: colors.secondaryText }]}
-              >
-                Total Value
-              </Text>
-              <Text style={[styles.ipoPriceValue, { color: colors.text }]}>
-                ${(item.totalSharesValue / 1000000).toFixed(0)}M
-              </Text>
-            </View>
-          )}
         </View>
       </AnimatedTouchable>
     );
   };
-
-  if (loading) {
-    return (
-      <View
-        style={[
-          styles.container,
-          styles.centered,
-          { backgroundColor: colors.background },
-        ]}
-      >
-        <ActivityIndicator size="large" color={Colors.primary} />
-      </View>
-    );
-  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
-          Market Activity
+          Activity
+        </Text>
+        <Text style={[styles.headerSubtitle, { color: colors.secondaryText }]}>
+          Your trading history
         </Text>
       </View>
 
-      {/* Tab Selector */}
+      {/* Filter Tabs */}
       <View
         style={[
-          styles.tabContainer,
+          styles.filterContainer,
           { backgroundColor: colors.searchBackground },
         ]}
       >
         <TouchableOpacity
           style={[
-            styles.tab,
-            selectedTab === "news" && {
+            styles.filterTab,
+            selectedFilter === "all" && {
               backgroundColor: colors.card,
             },
           ]}
-          onPress={() => setSelectedTab("news")}
+          onPress={() => setSelectedFilter("all")}
         >
-          <Ionicons
-            name="newspaper"
-            size={18}
-            color={
-              selectedTab === "news" ? Colors.primary : colors.secondaryText
-            }
-          />
           <Text
             style={[
-              styles.tabText,
+              styles.filterText,
               {
                 color:
-                  selectedTab === "news"
+                  selectedFilter === "all"
+                    ? Colors.primary
+                    : colors.secondaryText,
+                fontWeight: selectedFilter === "all" ? "700" : "500",
+              },
+            ]}
+          >
+            All
+          </Text>
+          <View
+            style={[
+              styles.filterBadge,
+              {
+                backgroundColor:
+                  selectedFilter === "all"
                     ? Colors.primary
                     : colors.secondaryText,
               },
             ]}
           >
-            Market News
-          </Text>
-          {marketNews.length > 0 && (
-            <View
-              style={[
-                styles.badge,
-                {
-                  backgroundColor:
-                    selectedTab === "news"
-                      ? Colors.primary
-                      : colors.secondaryText,
-                },
-              ]}
-            >
-              <Text style={styles.badgeText}>{marketNews.length}</Text>
-            </View>
-          )}
+            <Text style={styles.filterBadgeText}>{transactions.length}</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[
-            styles.tab,
-            selectedTab === "ipo" && {
+            styles.filterTab,
+            selectedFilter === "buy" && {
               backgroundColor: colors.card,
             },
           ]}
-          onPress={() => setSelectedTab("ipo")}
+          onPress={() => setSelectedFilter("buy")}
         >
           <Ionicons
-            name="rocket"
-            size={18}
+            name="arrow-down"
+            size={16}
             color={
-              selectedTab === "ipo" ? Colors.primary : colors.secondaryText
+              selectedFilter === "buy" ? Colors.green : colors.secondaryText
             }
           />
           <Text
             style={[
-              styles.tabText,
+              styles.filterText,
               {
                 color:
-                  selectedTab === "ipo" ? Colors.primary : colors.secondaryText,
+                  selectedFilter === "buy"
+                    ? Colors.green
+                    : colors.secondaryText,
+                fontWeight: selectedFilter === "buy" ? "700" : "500",
               },
             ]}
           >
-            IPO Calendar
+            Buys
           </Text>
-          {ipoData.length > 0 && (
-            <View
-              style={[
-                styles.badge,
-                {
-                  backgroundColor:
-                    selectedTab === "ipo"
-                      ? Colors.primary
-                      : colors.secondaryText,
-                },
-              ]}
-            >
-              <Text style={styles.badgeText}>{ipoData.length}</Text>
-            </View>
-          )}
+          <View
+            style={[
+              styles.filterBadge,
+              {
+                backgroundColor:
+                  selectedFilter === "buy"
+                    ? Colors.green
+                    : colors.secondaryText,
+              },
+            ]}
+          >
+            <Text style={styles.filterBadgeText}>
+              {transactions.filter((t) => t.type === "buy").length}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.filterTab,
+            selectedFilter === "sell" && {
+              backgroundColor: colors.card,
+            },
+          ]}
+          onPress={() => setSelectedFilter("sell")}
+        >
+          <Ionicons
+            name="arrow-up"
+            size={16}
+            color={
+              selectedFilter === "sell" ? Colors.red : colors.secondaryText
+            }
+          />
+          <Text
+            style={[
+              styles.filterText,
+              {
+                color:
+                  selectedFilter === "sell" ? Colors.red : colors.secondaryText,
+                fontWeight: selectedFilter === "sell" ? "700" : "500",
+              },
+            ]}
+          >
+            Sells
+          </Text>
+          <View
+            style={[
+              styles.filterBadge,
+              {
+                backgroundColor:
+                  selectedFilter === "sell" ? Colors.red : colors.secondaryText,
+              },
+            ]}
+          >
+            <Text style={styles.filterBadgeText}>
+              {transactions.filter((t) => t.type === "sell").length}
+            </Text>
+          </View>
         </TouchableOpacity>
       </View>
 
-      {/* Content */}
+      {/* Transaction List */}
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -398,51 +396,32 @@ export default function ActivityScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {selectedTab === "news" ? (
-          <View style={styles.contentContainer}>
-            {marketNews.length > 0 ? (
-              marketNews.map((item, index) => (
-                <NewsCard key={item.id} item={item} index={index} />
-              ))
-            ) : (
-              <View style={styles.emptyContainer}>
-                <Ionicons
-                  name="newspaper-outline"
-                  size={64}
-                  color={colors.secondaryText}
-                />
-                <Text
-                  style={[styles.emptyText, { color: colors.secondaryText }]}
-                >
-                  No market news available
-                </Text>
-              </View>
-            )}
-          </View>
+        {filteredTransactions.length > 0 ? (
+          filteredTransactions.map((item, index) => (
+            <TransactionCard key={item.id} item={item} index={index} />
+          ))
         ) : (
-          <View style={styles.contentContainer}>
-            {ipoData.length > 0 ? (
-              ipoData.map((item, index) => (
-                <IpoCard
-                  key={`${item.symbol}-${index}`}
-                  item={item}
-                  index={index}
-                />
-              ))
-            ) : (
-              <View style={styles.emptyContainer}>
-                <Ionicons
-                  name="rocket-outline"
-                  size={64}
-                  color={colors.secondaryText}
-                />
-                <Text
-                  style={[styles.emptyText, { color: colors.secondaryText }]}
-                >
-                  No upcoming IPOs
-                </Text>
-              </View>
-            )}
+          <View style={styles.emptyContainer}>
+            <View
+              style={[
+                styles.emptyIconContainer,
+                { backgroundColor: colors.card },
+              ]}
+            >
+              <Ionicons
+                name="receipt-outline"
+                size={48}
+                color={colors.secondaryText}
+              />
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              No {selectedFilter !== "all" ? selectedFilter : ""} transactions
+            </Text>
+            <Text style={[styles.emptyText, { color: colors.secondaryText }]}>
+              {selectedFilter === "all"
+                ? "Your trading activity will appear here"
+                : `You haven't made any ${selectedFilter} transactions yet`}
+            </Text>
           </View>
         )}
       </ScrollView>
@@ -454,50 +433,51 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  centered: {
-    justifyContent: "center",
-    alignItems: "center",
-  },
   header: {
     paddingHorizontal: 20,
     paddingTop: 60,
-    paddingBottom: 16,
+    paddingBottom: 8,
   },
   headerTitle: {
     fontSize: 34,
     fontWeight: "700",
     letterSpacing: -0.5,
+    marginBottom: 4,
   },
-  tabContainer: {
+  headerSubtitle: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  filterContainer: {
     flexDirection: "row",
     marginHorizontal: 20,
+    marginTop: 16,
     marginBottom: 20,
     padding: 4,
     borderRadius: 12,
     gap: 4,
   },
-  tab: {
+  filterTab: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     borderRadius: 10,
     gap: 6,
   },
-  tabText: {
+  filterText: {
     fontSize: 14,
-    fontWeight: "600",
   },
-  badge: {
+  filterBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
     minWidth: 20,
     alignItems: "center",
   },
-  badgeText: {
+  filterBadgeText: {
     color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "700",
@@ -508,126 +488,102 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingBottom: 32,
-  },
-  contentContainer: {
     gap: 12,
   },
-  newsCard: {
-    padding: 16,
-    borderRadius: 16,
-    gap: 12,
-  },
-  newsHeader: {
+  transactionCard: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    padding: 16,
+    borderRadius: 16,
   },
-  newsSourceContainer: {
+  transactionLeft: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 12,
+  },
+  transactionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  transactionInfo: {
+    flex: 1,
+    justifyContent: "center",
+    gap: 4,
+  },
+  transactionHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  newsSource: {
-    fontSize: 13,
+  transactionType: {
+    fontSize: 16,
     fontWeight: "600",
   },
-  newsTime: {
-    fontSize: 12,
-  },
-  newsHeadline: {
+  transactionSymbol: {
     fontSize: 16,
     fontWeight: "700",
-    lineHeight: 22,
   },
-  newsSummary: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  newsTagsContainer: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  newsTag: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  newsTagText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  ipoCard: {
-    padding: 16,
-    borderRadius: 16,
-    gap: 12,
-  },
-  ipoHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  ipoLeft: {
-    flex: 1,
-    gap: 4,
-  },
-  ipoSymbol: {
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  ipoName: {
-    fontSize: 14,
-  },
-  ipoRight: {},
-  ipoStatusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  ipoStatusText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  ipoDetails: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  ipoDetailRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  ipoDetailText: {
+  transactionName: {
     fontSize: 13,
   },
-  ipoPriceContainer: {
-    flexDirection: "row",
-    gap: 12,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
+  transactionDetails: {
+    fontSize: 12,
   },
-  ipoPriceItem: {
-    flex: 1,
+  transactionRight: {
+    alignItems: "flex-end",
+    justifyContent: "center",
     gap: 4,
   },
-  ipoPriceLabel: {
-    fontSize: 11,
-    textTransform: "uppercase",
-    fontWeight: "600",
-  },
-  ipoPriceValue: {
-    fontSize: 15,
+  transactionTotal: {
+    fontSize: 17,
     fontWeight: "700",
+  },
+  transactionTime: {
+    fontSize: 12,
+  },
+  statusBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    gap: 4,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "capitalize",
   },
   emptyContainer: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 64,
-    gap: 12,
+    paddingVertical: 80,
+    gap: 16,
+  },
+  emptyIconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
   },
   emptyText: {
-    fontSize: 16,
-    fontWeight: "500",
+    fontSize: 14,
+    textAlign: "center",
+    paddingHorizontal: 32,
+    lineHeight: 20,
   },
 });

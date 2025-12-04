@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -12,16 +12,17 @@ import {
   RefreshControl,
   Linking,
   Alert,
+  InteractionManager,
+  Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Colors } from "@/constants/theme";
 import * as stockApi from "@/api/stockApi";
 import { QuoteResponse, NewsResponse, StatusResponse } from "@/types/stock";
 
-// Major market indices to track
-const MARKET_INDICES = ["^GSPC", "^DJI", "^IXIC"]; // S&P 500, Dow Jones, NASDAQ
+// Watchlist symbols to track
 const WATCHLIST_SYMBOLS = [
   "AAPL",
   "MSFT",
@@ -33,19 +34,14 @@ const WATCHLIST_SYMBOLS = [
   "AMD",
 ];
 
-const MARKET_INDEX_NAMES: Record<string, string> = {
-  "^GSPC": "S&P 500",
-  "^DJI": "Dow Jones",
-  "^IXIC": "NASDAQ",
-};
-
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export default function MarketsScreen() {
   const colorScheme = useColorScheme();
   const router = useRouter();
+  const params = useLocalSearchParams();
+  const searchInputRef = useRef<TextInput>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [marketIndices, setMarketIndices] = useState<QuoteResponse[]>([]);
   const [watchlistStocks, setWatchlistStocks] = useState<QuoteResponse[]>([]);
   const [marketNews, setMarketNews] = useState<NewsResponse[]>([]);
   const [marketStatus, setMarketStatus] = useState<StatusResponse | null>(null);
@@ -59,10 +55,6 @@ export default function MarketsScreen() {
 
   const fetchMarketData = async () => {
     try {
-      // Fetch market indices
-      const indicesData = await stockApi.getMultipleQuotes(MARKET_INDICES);
-      setMarketIndices(indicesData);
-
       // Fetch watchlist stocks
       const stocksData = await stockApi.getMultipleQuotes(WATCHLIST_SYMBOLS);
       setWatchlistStocks(stocksData);
@@ -89,6 +81,19 @@ export default function MarketsScreen() {
   useEffect(() => {
     fetchMarketData();
   }, []);
+
+  // Auto-focus search when navigated from home with focusSearch param
+  useEffect(() => {
+    if (params.focusSearch === "true") {
+      // Wait for all interactions to complete (tab transition, animations, etc.)
+      InteractionManager.runAfterInteractions(() => {
+        // Add a small delay after interactions are done
+        setTimeout(() => {
+          searchInputRef.current?.focus();
+        }, 100);
+      });
+    }
+  }, [params.focusSearch]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -129,109 +134,6 @@ export default function MarketsScreen() {
     } finally {
       setIsSearching(false);
     }
-  };
-
-  const MiniSparkline = ({ isPositive }: { isPositive: boolean }) => {
-    // Generate simple sparkline data
-    const points = Array.from({ length: 12 }, (_, i) => {
-      const trend = isPositive ? i * 0.5 : -i * 0.5;
-      const noise = Math.random() * 3 - 1.5;
-      return 50 + trend + noise;
-    });
-
-    const max = Math.max(...points);
-    const min = Math.min(...points);
-    const range = max - min;
-
-    return (
-      <View style={styles.sparklineContainer}>
-        {points.map((point, index) => {
-          const height = ((point - min) / range) * 20;
-          return (
-            <View
-              key={index}
-              style={[
-                styles.sparklineBar,
-                {
-                  height: Math.max(height, 2),
-                  backgroundColor: isPositive ? Colors.green : Colors.red,
-                  opacity: 0.6,
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
-    );
-  };
-
-  const IndexCard = ({
-    item,
-    index,
-  }: {
-    item: QuoteResponse;
-    index: number;
-  }) => {
-    // Handle missing data gracefully
-    const change = item.change || 0;
-    const changePercent = item.changePercent || 0;
-    const currentPrice = item.currentPrice || 0;
-
-    const isPositive = change > 0;
-    const indexName = MARKET_INDEX_NAMES[item.symbol] || item.symbol;
-
-    return (
-      <AnimatedPressable
-        entering={FadeInDown.delay(index * 100).springify()}
-        style={({ pressed }) => [
-          styles.indexCard,
-          { backgroundColor: colors.card },
-          Platform.select({
-            ios: {
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: isDark ? 0.3 : 0.1,
-              shadowRadius: 8,
-            },
-            android: {
-              elevation: 4,
-            },
-          }),
-          pressed && { transform: [{ scale: 0.98 }], opacity: 0.8 },
-        ]}
-        onPress={() => router.push(`/stock/${item.symbol}`)}
-      >
-        <View style={styles.indexCardHeader}>
-          <Text style={[styles.indexName, { color: colors.text }]}>
-            {indexName}
-          </Text>
-          <MiniSparkline isPositive={isPositive} />
-        </View>
-        <Text style={[styles.indexValue, { color: colors.text }]}>
-          {currentPrice.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}
-        </Text>
-        <View style={styles.indexChangeRow}>
-          <Ionicons
-            name={isPositive ? "trending-up" : "trending-down"}
-            size={14}
-            color={isPositive ? Colors.green : Colors.red}
-          />
-          <Text
-            style={[
-              styles.indexChange,
-              { color: isPositive ? Colors.green : Colors.red },
-            ]}
-          >
-            {isPositive ? "+" : ""}
-            {change.toFixed(2)} ({isPositive ? "+" : ""}
-            {changePercent.toFixed(2)}%)
-          </Text>
-        </View>
-      </AnimatedPressable>
-    );
   };
 
   const StockListItem = ({
@@ -356,13 +258,11 @@ export default function MarketsScreen() {
             </View>
           </View>
           {item.image && (
-            <View style={styles.newsImagePlaceholder}>
-              <Ionicons
-                name="newspaper-outline"
-                size={24}
-                color={colors.secondaryText}
-              />
-            </View>
+            <Image
+              source={{ uri: item.image }}
+              style={styles.newsImage}
+              resizeMode="cover"
+            />
           )}
         </View>
       </AnimatedPressable>
@@ -446,12 +346,15 @@ export default function MarketsScreen() {
         >
           <Ionicons name="search" size={20} color={colors.secondaryText} />
           <TextInput
+            ref={searchInputRef}
             style={[styles.searchInput, { color: colors.text }]}
             placeholder="Search stocks by symbol (e.g., AAPL)..."
             placeholderTextColor={colors.secondaryText}
             value={searchQuery}
             onChangeText={handleSearch}
             autoCapitalize="characters"
+            keyboardType="default"
+            returnKeyType="search"
             onSubmitEditing={() => {
               if (searchQuery.trim() && searchResults.length > 0) {
                 router.push(`/stock/${searchQuery.toUpperCase()}`);
@@ -535,24 +438,6 @@ export default function MarketsScreen() {
             ) : null}
           </View>
         )}
-
-        {/* Market Indices */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderSolo}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Market Indices
-            </Text>
-          </View>
-          <View style={styles.indicesGrid}>
-            {marketIndices.map((item, index) => (
-              <IndexCard
-                key={`index-${item.symbol}-${index}`}
-                item={item}
-                index={index}
-              />
-            ))}
-          </View>
-        </View>
 
         {/* Top Gainers */}
         {topGainers.length > 0 && (
@@ -729,45 +614,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 12,
   },
-  indexCard: {
-    padding: 16,
-    borderRadius: 16,
-  },
-  indexCardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  indexName: {
-    fontSize: 14,
-    fontWeight: "600",
-    opacity: 0.7,
-  },
-  indexValue: {
-    fontSize: 24,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  indexChangeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  indexChange: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  sparklineContainer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 2,
-    height: 20,
-  },
-  sparklineBar: {
-    width: 3,
-    borderRadius: 1.5,
-  },
   stockListItem: {
     padding: 16,
     borderRadius: 12,
@@ -840,12 +686,10 @@ const styles = StyleSheet.create({
   newsTime: {
     fontSize: 12,
   },
-  newsImagePlaceholder: {
+  newsImage: {
     width: 60,
     height: 60,
     borderRadius: 8,
     backgroundColor: "#E5E7EB",
-    justifyContent: "center",
-    alignItems: "center",
   },
 });

@@ -19,6 +19,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { getStatus } from "@/api/stockApi";
 const { width } = Dimensions.get("window");
 
 // Mock data
@@ -119,16 +120,6 @@ const generateChartData = (period: string) => {
   });
 };
 
-// Check if market is open (simplified - just checks if it's a weekday 9:30 AM - 4 PM ET)
-const isMarketOpen = () => {
-  const now = new Date();
-  const day = now.getDay();
-  const hour = now.getHours();
-
-  // Simplified: weekday between 9 AM and 4 PM
-  return day >= 1 && day <= 5 && hour >= 9 && hour < 16;
-};
-
 export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -136,6 +127,26 @@ export default function HomeScreen() {
   const [chartData, setChartData] = React.useState(generateChartData("1D"));
   const [searchQuery, setSearchQuery] = React.useState("");
   const [isSearchFocused, setIsSearchFocused] = React.useState(false);
+  const [marketOpen, setMarketOpen] = React.useState(false);
+  console.log(encodeURIComponent("^GSPC"));
+  // Fetch market status on mount
+  React.useEffect(() => {
+    const fetchMarketStatus = async () => {
+      try {
+        const status = await getStatus("US"); // US market status
+        setMarketOpen(status.isOpen);
+      } catch (error) {
+        console.error("Failed to fetch market status:", error);
+        // Fallback to false if API fails
+        setMarketOpen(false);
+      }
+    };
+
+    fetchMarketStatus();
+    // Optionally refresh every minute
+    const interval = setInterval(fetchMarketStatus, 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const colors = {
     background: isDark ? "#000000" : "#FFFFFF",
@@ -149,7 +160,6 @@ export default function HomeScreen() {
   };
 
   const isPositive = MOCK_PORTFOLIO.todayChange >= 0;
-  const marketOpen = isMarketOpen();
 
   const handlePeriodChange = (period: string) => {
     setSelectedPeriod(period);
@@ -335,6 +345,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: colors.card }]}
+            onPress={() => router.push("/markets?focusSearch=true")}
           >
             <View
               style={[

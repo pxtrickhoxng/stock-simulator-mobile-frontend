@@ -10,6 +10,7 @@ import {
   Platform,
   ActivityIndicator,
   RefreshControl,
+  Image,
 } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -172,15 +173,23 @@ export default function StockDetailScreen() {
           style={styles.companySection}
         >
           <View style={styles.companyHeader}>
-            {profile.logo && (
-              <View style={styles.logoPlaceholder}>
-                <Ionicons
-                  name="business"
-                  size={32}
-                  color={colors.secondaryText}
+            <View style={styles.logoContainer}>
+              {profile.logo ? (
+                <Image
+                  source={{ uri: profile.logo }}
+                  style={styles.logo}
+                  resizeMode="contain"
                 />
-              </View>
-            )}
+              ) : (
+                <View style={styles.logoPlaceholder}>
+                  <Ionicons
+                    name="business"
+                    size={32}
+                    color={colors.secondaryText}
+                  />
+                </View>
+              )}
+            </View>
             <View style={styles.companyInfo}>
               <Text style={[styles.companyName, { color: colors.text }]}>
                 {profile.name}
@@ -594,6 +603,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
+  },
+  logoContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  logo: {
+    width: 60,
+    height: 60,
   },
   logoPlaceholder: {
     width: 60,
