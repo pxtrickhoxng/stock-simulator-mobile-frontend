@@ -7,9 +7,9 @@ import {
   NewsResponse,
   CompanyNewsResponse,
   IpoResponse,
-} from "@/types/stock";
+} from '@/types/stock';
 
-const API_BASE_URL = "http://192.168.68.51:8080/api/stock";
+const API_BASE_URL = 'http://192.168.68.60:8080/api/stock';
 
 const fetchApi = async <T>(endpoint: string): Promise<T> => {
   try {
@@ -61,9 +61,7 @@ export const getQuote = async (symbol: string): Promise<QuoteResponse> => {
   };
 };
 
-export const getBasicFinancials = async (
-  symbol: string
-): Promise<BasicFinancialsResponse> => {
+export const getBasicFinancials = async (symbol: string): Promise<BasicFinancialsResponse> => {
   return fetchApi<BasicFinancialsResponse>(`/basic-financials/${symbol}`);
 };
 
@@ -75,42 +73,25 @@ export const getStatus = async (exchange: string): Promise<StatusResponse> => {
   return fetchApi<StatusResponse>(`/status/${exchange}`);
 };
 
-export const getRecommendation = async (
-  symbol: string
-): Promise<RecommendationResponse[]> => {
+export const getRecommendation = async (symbol: string): Promise<RecommendationResponse[]> => {
   return fetchApi<RecommendationResponse[]>(`/recommendation/${symbol}`);
 };
 
-export const getMarketNews = async (
-  category?: string
-): Promise<NewsResponse[]> => {
-  const endpoint = category
-    ? `/market-news?category=${category}`
-    : "/market-news";
+export const getMarketNews = async (category?: string): Promise<NewsResponse[]> => {
+  const endpoint = category ? `/market-news?category=${category}` : '/market-news';
   return fetchApi<NewsResponse[]>(endpoint);
 };
 
-export const getCompanyNews = async (
-  symbol: string,
-  from: string,
-  to: string
-): Promise<CompanyNewsResponse[]> => {
-  return fetchApi<CompanyNewsResponse[]>(
-    `/company-news/${symbol}/${from}/${to}`
-  );
+export const getCompanyNews = async (symbol: string, from: string, to: string): Promise<CompanyNewsResponse[]> => {
+  return fetchApi<CompanyNewsResponse[]>(`/company-news/${symbol}/${from}/${to}`);
 };
 
-export const getIpo = async (
-  from: string,
-  to: string
-): Promise<IpoResponse> => {
+export const getIpo = async (from: string, to: string): Promise<IpoResponse> => {
   return fetchApi<IpoResponse>(`/ipo/${from}/${to}`);
 };
 
 // Batch fetch quotes for multiple symbols
-export const getMultipleQuotes = async (
-  symbols: string[]
-): Promise<QuoteResponse[]> => {
-  const promises = symbols.map((symbol) => getQuote(symbol));
+export const getMultipleQuotes = async (symbols: string[]): Promise<QuoteResponse[]> => {
+  const promises = symbols.map(symbol => getQuote(symbol));
   return Promise.all(promises);
 };

@@ -1,10 +1,10 @@
-import { Tabs } from "expo-router";
-import React from "react";
+import { Tabs } from 'expo-router';
+import React from 'react';
 
-import { HapticTab } from "@/components/haptic-tab";
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { HapticTab } from '@/components/haptic-tab';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -12,12 +12,12 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? "light"].tint,
+        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarStyle: {
-          backgroundColor: colorScheme === "dark" ? "#000000" : "#FFFFFF",
-          borderTopColor: colorScheme === "dark" ? "#2C2C2E" : "#E5E5EA",
+          backgroundColor: colorScheme === 'dark' ? '#000000' : '#FFFFFF',
+          borderTopColor: colorScheme === 'dark' ? '#2C2C2E' : '#E5E5EA',
           borderTopWidth: 0.5,
           elevation: 0,
           shadowOpacity: 0,
@@ -25,34 +25,24 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name='home'
         options={{
-          title: "Home",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="house.fill" color={color} />
-          ),
+          title: 'Home',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name='house.fill' color={color} />,
         }}
       />
       <Tabs.Screen
-        name="activity"
+        name='activity'
         options={{
-          title: "Activity",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="list.bullet.clipboard" color={color} />
-          ),
+          title: 'Activity',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name='list.bullet.clipboard' color={color} />,
         }}
       />
       <Tabs.Screen
-        name="markets"
+        name='markets'
         options={{
-          title: "Markets",
-          tabBarIcon: ({ color }) => (
-            <IconSymbol
-              size={28}
-              name="chart.line.uptrend.xyaxis"
-              color={color}
-            />
-          ),
+          title: 'Markets',
+          tabBarIcon: ({ color }) => <IconSymbol size={28} name='chart.line.uptrend.xyaxis' color={color} />,
         }}
       />
     </Tabs>

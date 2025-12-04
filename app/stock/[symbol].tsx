@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,43 +6,37 @@ import {
   ScrollView,
   TouchableOpacity,
   useColorScheme,
-  Dimensions,
-  Platform,
   ActivityIndicator,
   RefreshControl,
   Image,
-} from "react-native";
-import { useLocalSearchParams, router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import { Colors } from "@/constants/theme";
-import * as stockApi from "@/api/stockApi";
+} from 'react-native';
+import { useLocalSearchParams, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Colors } from '@/constants/theme';
+import * as stockApi from '@/api/stockApi';
 import {
   QuoteResponse,
   ProfileResponse,
   BasicFinancialsResponse,
   RecommendationResponse,
   CompanyNewsResponse,
-} from "@/types/stock";
-
-const { width } = Dimensions.get("window");
+} from '@/types/stock';
+import TradeModal from '@/components/trading/TradeModal';
 
 export default function StockDetailScreen() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
   const colorScheme = useColorScheme();
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
-  const [financials, setFinancials] = useState<BasicFinancialsResponse | null>(
-    null
-  );
-  const [recommendations, setRecommendations] = useState<
-    RecommendationResponse[]
-  >([]);
+  const [financials, setFinancials] = useState<BasicFinancialsResponse | null>(null);
+  const [recommendations, setRecommendations] = useState<RecommendationResponse[]>([]);
   const [news, setNews] = useState<CompanyNewsResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [tradeModalVisible, setTradeModalVisible] = useState(false);
 
-  const isDark = colorScheme === "dark";
+  const isDark = colorScheme === 'dark';
   const colors = isDark ? Colors.dark : Colors.light;
 
   const fetchStockData = async () => {
@@ -65,7 +59,7 @@ export default function StockDetailScreen() {
         const recommendationsData = await stockApi.getRecommendation(symbol);
         setRecommendations(recommendationsData);
       } catch (error) {
-        console.error("Failed to fetch recommendations:", error);
+        console.error('Failed to fetch recommendations:', error);
       }
 
       // Fetch last 30 days of news
@@ -75,15 +69,15 @@ export default function StockDetailScreen() {
         from.setDate(from.getDate() - 30);
         const newsData = await stockApi.getCompanyNews(
           symbol,
-          from.toISOString().split("T")[0],
-          to.toISOString().split("T")[0]
+          from.toISOString().split('T')[0],
+          to.toISOString().split('T')[0]
         );
         setNews(newsData.slice(0, 10));
       } catch (error) {
-        console.error("Failed to fetch news:", error);
+        console.error('Failed to fetch news:', error);
       }
     } catch (error) {
-      console.error("Failed to fetch stock data:", error);
+      console.error('Failed to fetch stock data:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,6 +86,7 @@ export default function StockDetailScreen() {
 
   useEffect(() => {
     fetchStockData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol]);
 
   const onRefresh = () => {
@@ -101,35 +96,18 @@ export default function StockDetailScreen() {
 
   if (loading) {
     return (
-      <View
-        style={[
-          styles.container,
-          styles.centered,
-          { backgroundColor: colors.background },
-        ]}
-      >
-        <ActivityIndicator size="large" color={Colors.primary} />
+      <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size='large' color={Colors.primary} />
       </View>
     );
   }
 
   if (!quote || !profile) {
     return (
-      <View
-        style={[
-          styles.container,
-          styles.centered,
-          { backgroundColor: colors.background },
-        ]}
-      >
-        <Ionicons name="alert-circle" size={48} color={colors.secondaryText} />
-        <Text style={[styles.errorText, { color: colors.secondaryText }]}>
-          Failed to load stock data
-        </Text>
-        <TouchableOpacity
-          style={[styles.retryButton, { backgroundColor: Colors.primary }]}
-          onPress={fetchStockData}
-        >
+      <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
+        <Ionicons name='alert-circle' size={48} color={colors.secondaryText} />
+        <Text style={[styles.errorText, { color: colors.secondaryText }]}>Failed to load stock data</Text>
+        <TouchableOpacity style={[styles.retryButton, { backgroundColor: Colors.primary }]} onPress={fetchStockData}>
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -143,19 +121,14 @@ export default function StockDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.background }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+          <Ionicons name='arrow-back' size={24} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
-          <Text style={[styles.headerSymbol, { color: colors.text }]}>
-            {symbol}
-          </Text>
+          <Text style={[styles.headerSymbol, { color: colors.text }]}>{symbol}</Text>
         </View>
         <TouchableOpacity style={styles.favoriteButton}>
-          <Ionicons name="star-outline" size={24} color={colors.text} />
+          <Ionicons name='star-outline' size={24} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -163,40 +136,23 @@ export default function StockDetailScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Company Info */}
-        <Animated.View
-          entering={FadeInDown.delay(100).springify()}
-          style={styles.companySection}
-        >
+        <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.companySection}>
           <View style={styles.companyHeader}>
             <View style={styles.logoContainer}>
               {profile.logo ? (
-                <Image
-                  source={{ uri: profile.logo }}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
+                <Image source={{ uri: profile.logo }} style={styles.logo} resizeMode='contain' />
               ) : (
                 <View style={styles.logoPlaceholder}>
-                  <Ionicons
-                    name="business"
-                    size={32}
-                    color={colors.secondaryText}
-                  />
+                  <Ionicons name='business' size={32} color={colors.secondaryText} />
                 </View>
               )}
             </View>
             <View style={styles.companyInfo}>
-              <Text style={[styles.companyName, { color: colors.text }]}>
-                {profile.name}
-              </Text>
-              <Text
-                style={[styles.companyMeta, { color: colors.secondaryText }]}
-              >
+              <Text style={[styles.companyName, { color: colors.text }]}>{profile.name}</Text>
+              <Text style={[styles.companyMeta, { color: colors.secondaryText }]}>
                 {profile.exchange} • {profile.currency}
               </Text>
             </View>
@@ -204,31 +160,23 @@ export default function StockDetailScreen() {
         </Animated.View>
 
         {/* Price Section */}
-        <Animated.View
-          entering={FadeInDown.delay(200).springify()}
-          style={styles.priceSection}
-        >
+        <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.priceSection}>
           <Text style={[styles.currentPrice, { color: colors.text }]}>
             $
-            {quote.currentPrice.toLocaleString("en-US", {
+            {quote.currentPrice.toLocaleString('en-US', {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}
           </Text>
           <View style={styles.changeContainer}>
             <Ionicons
-              name={isPositive ? "trending-up" : "trending-down"}
+              name={isPositive ? 'trending-up' : 'trending-down'}
               size={20}
               color={isPositive ? Colors.green : Colors.red}
             />
-            <Text
-              style={[
-                styles.changeText,
-                { color: isPositive ? Colors.green : Colors.red },
-              ]}
-            >
-              {isPositive ? "+" : ""}
-              {quote.change.toFixed(2)} ({isPositive ? "+" : ""}
+            <Text style={[styles.changeText, { color: isPositive ? Colors.green : Colors.red }]}>
+              {isPositive ? '+' : ''}
+              {quote.change.toFixed(2)} ({isPositive ? '+' : ''}
               {quote.changePercent.toFixed(2)}%)
             </Text>
           </View>
@@ -239,57 +187,27 @@ export default function StockDetailScreen() {
           entering={FadeInDown.delay(300).springify()}
           style={[styles.statsCard, { backgroundColor: colors.card }]}
         >
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Key Statistics
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Key Statistics</Text>
           <View style={styles.statsGrid}>
-            <StatItem
-              label="Open"
-              value={`$${quote.open.toFixed(2)}`}
-              colors={colors}
-            />
-            <StatItem
-              label="High"
-              value={`$${quote.high.toFixed(2)}`}
-              colors={colors}
-            />
-            <StatItem
-              label="Low"
-              value={`$${quote.low.toFixed(2)}`}
-              colors={colors}
-            />
-            <StatItem
-              label="Prev Close"
-              value={`$${quote.previousClose.toFixed(2)}`}
-              colors={colors}
-            />
+            <StatItem label='Open' value={`$${quote.open.toFixed(2)}`} colors={colors} />
+            <StatItem label='High' value={`$${quote.high.toFixed(2)}`} colors={colors} />
+            <StatItem label='Low' value={`$${quote.low.toFixed(2)}`} colors={colors} />
+            <StatItem label='Prev Close' value={`$${quote.previousClose.toFixed(2)}`} colors={colors} />
             {financials?.metric?.marketCapitalization && (
               <StatItem
-                label="Market Cap"
+                label='Market Cap'
                 value={formatMarketCap(financials.metric.marketCapitalization)}
                 colors={colors}
               />
             )}
             {financials?.metric?.peRatio && (
-              <StatItem
-                label="P/E Ratio"
-                value={financials.metric.peRatio.toFixed(2)}
-                colors={colors}
-              />
+              <StatItem label='P/E Ratio' value={financials.metric.peRatio.toFixed(2)} colors={colors} />
             )}
             {financials?.metric?.week52High && (
-              <StatItem
-                label="52W High"
-                value={`$${financials.metric.week52High.toFixed(2)}`}
-                colors={colors}
-              />
+              <StatItem label='52W High' value={`$${financials.metric.week52High.toFixed(2)}`} colors={colors} />
             )}
             {financials?.metric?.week52Low && (
-              <StatItem
-                label="52W Low"
-                value={`$${financials.metric.week52Low.toFixed(2)}`}
-                colors={colors}
-              />
+              <StatItem label='52W Low' value={`$${financials.metric.week52Low.toFixed(2)}`} colors={colors} />
             )}
           </View>
         </Animated.View>
@@ -298,17 +216,12 @@ export default function StockDetailScreen() {
         {latestRecommendation && (
           <Animated.View
             entering={FadeInDown.delay(400).springify()}
-            style={[
-              styles.recommendationCard,
-              { backgroundColor: colors.card },
-            ]}
+            style={[styles.recommendationCard, { backgroundColor: colors.card }]}
           >
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Analyst Recommendations
-            </Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Analyst Recommendations</Text>
             <View style={styles.recommendationBars}>
               <RecommendationBar
-                label="Strong Buy"
+                label='Strong Buy'
                 count={latestRecommendation.strongBuy}
                 color={Colors.green}
                 total={
@@ -321,9 +234,9 @@ export default function StockDetailScreen() {
                 colors={colors}
               />
               <RecommendationBar
-                label="Buy"
+                label='Buy'
                 count={latestRecommendation.buy}
-                color="#4CAF50"
+                color='#4CAF50'
                 total={
                   latestRecommendation.strongBuy +
                   latestRecommendation.buy +
@@ -334,9 +247,9 @@ export default function StockDetailScreen() {
                 colors={colors}
               />
               <RecommendationBar
-                label="Hold"
+                label='Hold'
                 count={latestRecommendation.hold}
-                color="#FFC107"
+                color='#FFC107'
                 total={
                   latestRecommendation.strongBuy +
                   latestRecommendation.buy +
@@ -347,9 +260,9 @@ export default function StockDetailScreen() {
                 colors={colors}
               />
               <RecommendationBar
-                label="Sell"
+                label='Sell'
                 count={latestRecommendation.sell}
-                color="#FF9800"
+                color='#FF9800'
                 total={
                   latestRecommendation.strongBuy +
                   latestRecommendation.buy +
@@ -360,7 +273,7 @@ export default function StockDetailScreen() {
                 colors={colors}
               />
               <RecommendationBar
-                label="Strong Sell"
+                label='Strong Sell'
                 count={latestRecommendation.strongSell}
                 color={Colors.red}
                 total={
@@ -382,25 +295,14 @@ export default function StockDetailScreen() {
             entering={FadeInDown.delay(500).springify()}
             style={[styles.aboutCard, { backgroundColor: colors.card }]}
           >
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              About {profile.name}
-            </Text>
-            <Text
-              style={[styles.aboutText, { color: colors.secondaryText }]}
-              numberOfLines={4}
-            >
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>About {profile.name}</Text>
+            <Text style={[styles.aboutText, { color: colors.secondaryText }]} numberOfLines={4}>
               {profile.description}
             </Text>
             {profile.weburl && (
               <TouchableOpacity style={styles.websiteButton}>
-                <Text style={[styles.websiteText, { color: Colors.primary }]}>
-                  Visit Website
-                </Text>
-                <Ionicons
-                  name="open-outline"
-                  size={16}
-                  color={Colors.primary}
-                />
+                <Text style={[styles.websiteText, { color: Colors.primary }]}>Visit Website</Text>
+                <Ionicons name='open-outline' size={16} color={Colors.primary} />
               </TouchableOpacity>
             )}
           </Animated.View>
@@ -408,36 +310,44 @@ export default function StockDetailScreen() {
 
         {/* Company News */}
         {news.length > 0 && (
-          <Animated.View
-            entering={FadeInDown.delay(600).springify()}
-            style={styles.newsSection}
-          >
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Recent News
-            </Text>
+          <Animated.View entering={FadeInDown.delay(600).springify()} style={styles.newsSection}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent News</Text>
             {news.map((item, index) => (
               <NewsCard key={item.id} item={item} colors={colors} />
             ))}
           </Animated.View>
         )}
       </ScrollView>
+
+      {/* Floating Trade Button */}
+      {quote && profile && (
+        <>
+          <View style={[styles.floatingButtonContainer, { backgroundColor: colors.background }]}>
+            <TouchableOpacity
+              style={[styles.tradeButton, { backgroundColor: Colors.green }]}
+              onPress={() => setTradeModalVisible(true)}
+            >
+              <Ionicons name='trending-up' size={20} color='#FFFFFF' />
+              <Text style={styles.tradeButtonText}>Trade</Text>
+            </TouchableOpacity>
+          </View>
+
+          <TradeModal
+            visible={tradeModalVisible}
+            onClose={() => setTradeModalVisible(false)}
+            symbol={symbol || ''}
+            companyName={profile.name}
+            currentPrice={quote.currentPrice}
+          />
+        </>
+      )}
     </View>
   );
 }
 
-const StatItem = ({
-  label,
-  value,
-  colors,
-}: {
-  label: string;
-  value: string;
-  colors: any;
-}) => (
+const StatItem = ({ label, value, colors }: { label: string; value: string; colors: any }) => (
   <View style={styles.statItem}>
-    <Text style={[styles.statLabel, { color: colors.secondaryText }]}>
-      {label}
-    </Text>
+    <Text style={[styles.statLabel, { color: colors.secondaryText }]}>{label}</Text>
     <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
   </View>
 );
@@ -460,71 +370,36 @@ const RecommendationBar = ({
   return (
     <View style={styles.recommendationBarContainer}>
       <View style={styles.recommendationBarHeader}>
-        <Text style={[styles.recommendationLabel, { color: colors.text }]}>
-          {label}
-        </Text>
-        <Text style={[styles.recommendationCount, { color: colors.text }]}>
-          {count}
-        </Text>
+        <Text style={[styles.recommendationLabel, { color: colors.text }]}>{label}</Text>
+        <Text style={[styles.recommendationCount, { color: colors.text }]}>{count}</Text>
       </View>
-      <View
-        style={[
-          styles.recommendationBarTrack,
-          { backgroundColor: colors.searchBackground },
-        ]}
-      >
-        <View
-          style={[
-            styles.recommendationBarFill,
-            { width: `${percentage}%`, backgroundColor: color },
-          ]}
-        />
+      <View style={[styles.recommendationBarTrack, { backgroundColor: colors.searchBackground }]}>
+        <View style={[styles.recommendationBarFill, { width: `${percentage}%`, backgroundColor: color }]} />
       </View>
     </View>
   );
 };
 
-const NewsCard = ({
-  item,
-  colors,
-}: {
-  item: CompanyNewsResponse;
-  colors: any;
-}) => {
+const NewsCard = ({ item, colors }: { item: CompanyNewsResponse; colors: any }) => {
   const date = new Date(item.datetime * 1000);
   const timeAgo = getTimeAgo(date);
 
   return (
-    <TouchableOpacity
-      style={[styles.newsCard, { backgroundColor: colors.card }]}
-    >
+    <TouchableOpacity style={[styles.newsCard, { backgroundColor: colors.card }]}>
       <View style={styles.newsContent}>
         <View style={styles.newsTextContainer}>
-          <Text
-            style={[styles.newsHeadline, { color: colors.text }]}
-            numberOfLines={2}
-          >
+          <Text style={[styles.newsHeadline, { color: colors.text }]} numberOfLines={2}>
             {item.headline}
           </Text>
           <View style={styles.newsMetadata}>
-            <Text style={[styles.newsSource, { color: colors.secondaryText }]}>
-              {item.source}
-            </Text>
-            <Text style={[styles.newsDot, { color: colors.secondaryText }]}>
-              •
-            </Text>
-            <Text style={[styles.newsTime, { color: colors.secondaryText }]}>
-              {timeAgo}
-            </Text>
+            <Text style={[styles.newsSource, { color: colors.secondaryText }]}>{item.source}</Text>
+            <Text style={[styles.newsDot, { color: colors.secondaryText }]}>•</Text>
+            <Text style={[styles.newsTime, { color: colors.secondaryText }]}>{timeAgo}</Text>
           </View>
         </View>
         {item.image && (
           <View style={styles.newsImagePlaceholder}>
-            <Ionicons
-              name="newspaper-outline"
-              size={24}
-              color={colors.secondaryText}
-            />
+            <Ionicons name='newspaper-outline' size={24} color={colors.secondaryText} />
           </View>
         )}
       </View>
@@ -556,38 +431,38 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   centered: {
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 60,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.05)",
+    borderBottomColor: 'rgba(0,0,0,0.05)',
   },
   backButton: {
     width: 40,
     height: 40,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerCenter: {
     flex: 1,
-    alignItems: "center",
+    alignItems: 'center',
   },
   headerSymbol: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: '700',
   },
   favoriteButton: {
     width: 40,
     height: 40,
-    justifyContent: "center",
-    alignItems: "center",
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,
@@ -600,15 +475,15 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   companyHeader: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 16,
   },
   logoContainer: {
     width: 60,
     height: 60,
     borderRadius: 12,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   logo: {
     width: 60,
@@ -618,16 +493,16 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 12,
-    backgroundColor: "#F3F4F6",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   companyInfo: {
     flex: 1,
   },
   companyName: {
     fontSize: 20,
-    fontWeight: "700",
+    fontWeight: '700',
     marginBottom: 4,
   },
   companyMeta: {
@@ -638,17 +513,17 @@ const styles = StyleSheet.create({
   },
   currentPrice: {
     fontSize: 48,
-    fontWeight: "700",
+    fontWeight: '700',
     marginBottom: 8,
   },
   changeContainer: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   changeText: {
     fontSize: 18,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   statsCard: {
     padding: 20,
@@ -657,16 +532,16 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: '700',
     marginBottom: 16,
   },
   statsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 16,
   },
   statItem: {
-    width: "47%",
+    width: '47%',
   },
   statLabel: {
     fontSize: 13,
@@ -674,7 +549,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: '700',
   },
   recommendationCard: {
     padding: 20,
@@ -688,25 +563,25 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   recommendationBarHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   recommendationLabel: {
     fontSize: 14,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   recommendationCount: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   recommendationBarTrack: {
     height: 8,
     borderRadius: 4,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   recommendationBarFill: {
-    height: "100%",
+    height: '100%',
     borderRadius: 4,
   },
   aboutCard: {
@@ -720,13 +595,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   websiteButton: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   websiteText: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: '600',
   },
   newsSection: {
     marginBottom: 16,
@@ -737,7 +612,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   newsContent: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 12,
   },
   newsTextContainer: {
@@ -745,18 +620,18 @@ const styles = StyleSheet.create({
   },
   newsHeadline: {
     fontSize: 15,
-    fontWeight: "600",
+    fontWeight: '600',
     lineHeight: 20,
     marginBottom: 8,
   },
   newsMetadata: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
   },
   newsSource: {
     fontSize: 12,
-    fontWeight: "500",
+    fontWeight: '500',
   },
   newsDot: {
     fontSize: 12,
@@ -768,9 +643,9 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 8,
-    backgroundColor: "#E5E7EB",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   errorText: {
     fontSize: 16,
@@ -783,8 +658,32 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   retryButtonText: {
-    color: "#FFFFFF",
+    color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: '600',
+  },
+  floatingButtonContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    paddingBottom: 32,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  tradeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    borderRadius: 12,
+    gap: 8,
+  },
+  tradeButtonText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
   },
 });
